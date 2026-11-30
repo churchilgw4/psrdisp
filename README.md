@@ -2,11 +2,17 @@
 A single-pulsar noise analysis package to model dispersive processes using high-precision epoch-wise Dispersion Measure time series.
 
 Currently supported models:
-1. DM Taylor series (up to second order)
-2. SW Taylor series
-3. DM noise -- GP implementation with power-law kernel
-4. SW noise -- GP implementation with power-law kernel
-5. White noise -- up to epoch-wise quadrature variation to uncertainties
+1. DM Taylor series (up to second order) with analytical marginalisation
+2. Deterministic model for SW Taylor series (up to second order)
+3. DM noise: GP implementation with power-law kernel
+4. SW noise: GP implementation with power-law kernel
+5. White noise: up to epoch-wise quadrature variation to uncertainties for different backends
+
+Further added processes:
+1. Broken power-law kernel for GPs
+2. Free-spectrum kernel for GPs
+3. Deterministic process to model JUMP in DMs for a given backend
+4. Deterministic process for DM Taylor series (up to second order) with partial marginalisation support
 
 ## Usage
 
@@ -15,7 +21,7 @@ python3 psrdisp.py --psrname PSR --parfile ./sample/sample.par --dmfile ./sample
                    --paramfile ./sample/sample.pars.txt --timfile ./sample/sample.tim
                    --truthsfile ./sample/sample.truths.txt --outdir ./sample/ --sampler emcee
                    --Nsamples 1000 --DMNharm 100 --plotchains --plot_realisations --threshold 5.0
-                   --add_dms --n_realisations 20
+                   --add_dms --n_realisations 20 --psd powerlaw
 ```
 
 In order to distribute the sampling load across multiple processors in parallel, use the `--pool` option. 
@@ -24,6 +30,19 @@ With the `pocomc` sampler, if the process is being executed on an MPI-enabled cl
 
 In order to run the vectorised implementation of likelihood, use the `--vectorise` option. This gives a significant boost in computation time when using the `pocomc` sampler.
 In order to run SPNA on a given DM time series without a tim file, use the `--narrowband` option.
+
+### Adding the DM Taylor series model as deterministic signal
+```
+python3 psrdisp.py --psrname PSR --parfile ./sample/sample.par --dmfile ./sample/sample.dms.txt
+                   --paramfile ./sample/sample.pars.txt --timfile ./sample/sample.tim
+                   --truthsfile ./sample/sample.truths.txt --outdir ./sample/ --sampler emcee
+                   --Nsamples 1000 --DMNharm 100 --plotchains --plot_realisations --threshold 5.0
+                   --add_dms --n_realisations 20 --psd powerlaw --fit_DMdet
+```
+The parameter file should contain the parameters of the DM Taylor series model to be incorporated in the deterministic process. All derivatives up to the considered order must be included in the deterministic signal.
+The `--fit_DMdet` argument is required to fit for the deterministic model along with the other processes.
+
+NOTE: While the algorithm supports fitting `DM0` and `DM1` with `DM2` being analytically marginalised, it is not very robust in taking care of their high levels of correlations. Therefore, it is advisable to fit for all the derivatives if any one of them is being fitted.
 
 ## Citation
 ```
