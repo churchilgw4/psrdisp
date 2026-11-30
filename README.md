@@ -11,7 +11,7 @@ Currently supported models:
 Further added processes:
 1. Broken power-law kernel for GPs
 2. Free-spectrum kernel for GPs
-3. Deterministic process to model JUMP in DMs for a given backend
+3. Deterministic process to model `JUMP` in DMs for a given backend
 4. Deterministic process for DM Taylor series (up to second order) with partial marginalisation support
 
 ## Usage
