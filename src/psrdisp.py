@@ -207,6 +207,11 @@ if __name__ == '__main__':
                         sys.exit()
                 else:
                     raise NotImplementedError(f'\nCurrently up to 2 orders can be fitted for deterministic DM process')
+                    
+            if fit_DM1 and not fit_DM2:
+                print(f'\nWARNING: Fitting for DM1 but analytically marginalising DM2 may lead to inadequate covaraiance handling.')
+                print(f'\nNOTE: A better way is to add DM2 in the parameter file and fit for all the derivatives simultaneously.')
+                print(f'\nGoing ahead with fitting DM0 and DM1 with analytical marginalisation of DM2.')
     else:
         if len(dmdetparams):
             print(f'\nThe --fit_DMdet flag is set to {args.fit_DMdet} but the DM polynomial entries are present in the parameter file.')

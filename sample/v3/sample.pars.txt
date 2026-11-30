@@ -1,0 +1,9 @@
+DISPEFAC 0.1 8.0 uniform sample-flag
+TNDMAMP -16.0 -10.0 uniform
+TNDMGAM 0 8 uniform
+NE_SW 0 20 uniform
+NE_SW1 -20 20 uniform
+NE_SW2 -20 20 uniform
+DM0 -1 1 uniform
+DM1 -1e-3 1e-3 uniform
+DM2 -1e-3 1e-3 uniform
