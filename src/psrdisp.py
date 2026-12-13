@@ -81,8 +81,21 @@ if __name__ == '__main__':
     parser.add_argument(f'--pool', action=f'store_true', default=False, 
                         help=f'Whether to use multiprocessing for computations')
 
+    parser.add_argument(f'--fit_DMdet', action=f'store_true', default=False, 
+                        help=f'Whether to fit for the deterministic DM process')
+
     args = parser.parse_args()
 
+    # Adding functionality for frozen powerlaw parameters by modifying the DispParam class attributes
+    # such that if pdist == frozen then the parameter will have a delta-function prior
+    # Adding a better functionality in the parameter file to deal with free-spectrum process
+
+    # Creating a DispPTA object to store the structure of the basis depending on the PSD
+    # Current Phi matrix operation will be intensive due to the array-based basis structure extraction
+
+    # Making the overall structure in a way to substract DM directly from the likelihood function instead of 
+    # adding to SWdet, which will make the structure more elegant with all signals as perturbations
+    
     if args.outdir:
         outdir = args.outdir
         try: 
@@ -99,14 +112,12 @@ if __name__ == '__main__':
         chaindir = outdir
         pass
 
-    # Generic for narrowband or wideband
     t, dms, dmerrs, flags = read_dmfile(args.dmfile, return_flags=True)
     Tspan = t[-1] - t[0]
 
     print(f'\nPulsar Name: {args.psrname}')
     plot_dmseries(t, dms, dmerrs, outdir, args.psrname)
 
-    # Creating the timing model and ToAs object from PINT
     psrmodel = get_model(parfile=args.parfile, allow_tcb=True, allow_T2=True)
 
     try: Tref_dm = psrmodel.DMEPOCH.value*u.day.to(u.s)
@@ -116,8 +127,8 @@ if __name__ == '__main__':
         sys.exit()
 
     try: Tref_sw = psrmodel.SWEPOCH.value*u.day.to(u.s)
-    except AttributeError:
-        print(f'\nThe SWEPOCH is not present in the timing model')
+    except Exception:
+        print(f'\nThe SWEPOCH cannot be extracted from the timing model')
         print(f'\nSetting the SWEPOCH to be same as the DMEPOCH for {args.psrname}')
         Tref_sw = Tref_dm
 
@@ -150,12 +161,63 @@ if __name__ == '__main__':
     params = get_DispParams(args.paramfile, flags)
     dispefacparams = np.array([param for param in params if param.is_white and 'EFAC' in param.name])
     dispequadparams = np.array([param for param in params if param.is_white and 'EQUAD' in param.name])
-    dmnparams = np.array([param for param in params if param.is_red and 'DM' in param.name])
-    swnparams = np.array([param for param in params if param.is_red and 'SW' in param.name])
+    if args.psd in ['powerlaw', 'free-spectrum', 'broken-powerlaw']:
+        print(f'\nPSD of the Fourier-domain noise processes: {args.psd}')
+        dmnparams = np.array([param for param in params if param.is_red and 'DM' in param.name])
+        swnparams = np.array([param for param in params if param.is_red and 'SW' in param.name])
+    else:
+        raise NotImplementedError(f'\nCurrently only powerlaw, free-spectrum and broken powerlaw PSDs are supported')
+        
     swdetparams = [param for param in params if param.is_deterministic and 'NE_SW' in param.name]
-    orders = np.array([int(param.name.split('NE_SW')[-1]) if param.name.split('NE_SW')[-1] else 0 
-                       for param in swdetparams])
-
+    dmjumpparams = np.array([param for param in params if param.is_deterministic and 'JUMP' in param.name])
+    sworders = np.array([int(param.name.split('NE_SW')[-1]) if param.name.split('NE_SW')[-1] else 0 
+                         for param in swdetparams])
+    dmdetparams = [param for param in params if param.is_deterministic and 'DM' in param.name 
+                   and not 'JUMP' in param.name]
+    dmorders = np.array([int(param.name.split('DM')[-1]) if param.name.split('DM')[-1] else 0 
+                         for param in dmdetparams])
+    
+    fit_DM0, fit_DM1, fit_DM2 = False, False, False
+    if args.fit_DMdet:
+        if not len(dmdetparams):
+            print(f'\nNo DM polynomial entries are present in the parameter file but the --fit_DMdet flag is set to {args.fit_DMdet}.')
+            print(f'\nThe process will terminate')
+            sys.exit()
+        else:
+            print(f'\nThe --fit_DMdet flag is set to {args.fit_DMdet} and DM polynomial entries are present in the parameter file.')
+            print(f'\nIncluding DM polynomial model as a deterministic signal in the noise modeling')
+            for param in dmdetparams:
+                if param.name == 'DM0':
+                    fit_DM0 = True
+                elif param.name == 'DM1':
+                    fit_DM1 = True
+                    if not fit_DM0:
+                        print(f'\nDM0 is not fitted but DM1 is trying to be fitted.')
+                        print(f'\nThe process will termminate')
+                        sys.exit()
+                elif param.name == 'DM2':
+                    fit_DM2 = True
+                    if not fit_DM0:
+                        print(f'\nDM0 is not fitted but DM1 is trying to be fitted.')
+                        print(f'\nThe process will termminate')
+                        sys.exit()
+                    elif not fit_DM1:
+                        print(f'\nDM1 is not fitted but DM2 is trying to be fitted.')
+                        print(f'\nThe process will termminate')
+                        sys.exit()
+                else:
+                    raise NotImplementedError(f'\nCurrently up to 2 orders can be fitted for deterministic DM process')
+                    
+            if fit_DM1 and not fit_DM2:
+                print(f'\nWARNING: Fitting for DM1 but analytically marginalising DM2 may lead to inadequate covaraiance handling.')
+                print(f'\nNOTE: A better way is to add DM2 in the parameter file and fit for all the derivatives simultaneously.')
+                print(f'\nGoing ahead with fitting DM0 and DM1 with analytical marginalisation of DM2.')
+    else:
+        if len(dmdetparams):
+            print(f'\nThe --fit_DMdet flag is set to {args.fit_DMdet} but the DM polynomial entries are present in the parameter file.')
+            print(f'\nThe process will terminate')
+            sys.exit()
+                
     if args.vectorise and args.pool:
         print(f'\nCannot use multiprocessing along with vectorisation to perform computations')
         print(f'\nThe process will terminate')
@@ -167,10 +229,11 @@ if __name__ == '__main__':
                  flags=flags, timing_model=psrmodel, fref=args.fref*u.MHz, 
                  plotchains=args.plotchains, truthsfile=args.truthsfile, 
                  dispefacparams=dispefacparams, dispequadparams=dispequadparams, 
-                 dmnparams=dmnparams, swnparams=swnparams, swdetparams=swdetparams, orders=orders, 
-                 plot_generated_realisations=args.plot_realisations, threshold=args.threshold, 
-                 add_dms=args.add_dms, n_realisations=args.n_realisations, 
-                 vectorise=args.vectorise, use_pool=args.pool)
+                 dmnparams=dmnparams, swnparams=swnparams, swdetparams=swdetparams, sworders=sworders, 
+                 dmjumpparams=dmjumpparams, plot_generated_realisations=args.plot_realisations, 
+                 threshold=args.threshold, add_dms=args.add_dms, n_realisations=args.n_realisations, 
+                 vectorise=args.vectorise, use_pool=args.pool, psd=args.psd, dmdetparams=dmdetparams, 
+                 dmorders=dmorders, fit_DMdet=args.fit_DMdet, fit_DM0=fit_DM0, fit_DM1=fit_DM1, fit_DM2=fit_DM2)
     
     process_finish = time.time()
     print(f'\nThe process took {(process_finish-process_start)/60:.2f} minutes to finish')
