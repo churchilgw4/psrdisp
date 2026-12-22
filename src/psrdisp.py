@@ -92,9 +92,6 @@ if __name__ == '__main__':
 
     # Creating a DispPTA object to store the structure of the basis depending on the PSD
     # Current Phi matrix operation will be intensive due to the array-based basis structure extraction
-
-    # Making the overall structure in a way to substract DM directly from the likelihood function instead of 
-    # adding to SWdet, which will make the structure more elegant with all signals as perturbations
     
     if args.outdir:
         outdir = args.outdir
@@ -167,15 +164,46 @@ if __name__ == '__main__':
         swnparams = np.array([param for param in params if param.is_red and 'SW' in param.name])
     else:
         raise NotImplementedError(f'\nCurrently only powerlaw, free-spectrum and broken powerlaw PSDs are supported')
-        
+
+    # Deterministic SW params
     swdetparams = [param for param in params if param.is_deterministic and 'NE_SW' in param.name]
-    dmjumpparams = np.array([param for param in params if param.is_deterministic and 'JUMP' in param.name])
     sworders = np.array([int(param.name.split('NE_SW')[-1]) if param.name.split('NE_SW')[-1] else 0 
                          for param in swdetparams])
+    
+    # DM JUMP params
+    dmjumpparams = np.array([param for param in params if param.is_deterministic and 'JUMP' in param.name])
+
+    # Deterministic DM params
     dmdetparams = [param for param in params if param.is_deterministic and 'DM' in param.name 
                    and not 'JUMP' in param.name]
     dmorders = np.array([int(param.name.split('DM')[-1]) if param.name.split('DM')[-1] else 0 
                          for param in dmdetparams])
+
+    # DM sinusoid params
+    dmsineampparams = [param for param in params if 'DMSINAMP' in param.name]
+    dmsineperparams = [param for param in params if 'DMSINPER' in param.name]
+    dmsinephparams = [param for param in params if 'DMSINPHI' in param.name]
+
+    if len(dmsineampparams):
+        if len(dmsineperparams):
+            if len(dmsinephparams):
+                if not (len(dmsineampparams) == len(dmsineperparams) == len(dmsinephparams)):
+                    print(f'\nThe number of DM sinusoid amplitude, period and phase parameters should be same')
+                    print(f'\nThe process will terminate')
+                    sys.exit()
+            else:
+                print(f'\nNo DM sinusoid phase parameters provided')
+                print(f'\nThe process will terminate')
+                sys.exit()
+        else:
+            print(f'\nNo DM sinusoid period parameters provided')
+            print(f'\nThe process will terminate')
+            sys.exit()
+    else:
+        if len(dmsineperparams) or len(dmsinephparams):
+            print(f'\nNo DM sinusoid amplitude parameters provided')
+            print(f'\nThe process will terminate')
+            sys.exit()
     
     fit_DM0, fit_DM1, fit_DM2 = False, False, False
     if args.fit_DMdet:
@@ -233,7 +261,8 @@ if __name__ == '__main__':
                  dmjumpparams=dmjumpparams, plot_generated_realisations=args.plot_realisations, 
                  threshold=args.threshold, add_dms=args.add_dms, n_realisations=args.n_realisations, 
                  vectorise=args.vectorise, use_pool=args.pool, psd=args.psd, dmdetparams=dmdetparams, 
-                 dmorders=dmorders, fit_DMdet=args.fit_DMdet, fit_DM0=fit_DM0, fit_DM1=fit_DM1, fit_DM2=fit_DM2)
+                 dmorders=dmorders, fit_DMdet=args.fit_DMdet, fit_DM0=fit_DM0, fit_DM1=fit_DM1, fit_DM2=fit_DM2, 
+                 dmsineampparams=dmsineampparams, dmsineperparams=dmsineperparams, dmsinephparams=dmsinephparams)
     
     process_finish = time.time()
     print(f'\nThe process took {(process_finish-process_start)/60:.2f} minutes to finish')
