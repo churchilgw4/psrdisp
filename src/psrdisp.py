@@ -85,16 +85,6 @@ if __name__ == '__main__':
                         help=f'Whether to fit for the deterministic DM process')
 
     args = parser.parse_args()
-
-    # Adding functionality for frozen powerlaw parameters by modifying the DispParam class attributes
-    # such that if pdist == frozen then the parameter will have a delta-function prior
-    # Adding a better functionality in the parameter file to deal with free-spectrum process
-
-    # Creating a DispPTA object to store the structure of the basis depending on the PSD
-    # Current Phi matrix operation will be intensive due to the array-based basis structure extraction
-
-    # Making the overall structure in a way to substract DM directly from the likelihood function instead of 
-    # adding to SWdet, which will make the structure more elegant with all signals as perturbations
     
     if args.outdir:
         outdir = args.outdir
