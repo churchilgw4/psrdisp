@@ -84,6 +84,9 @@ if __name__ == '__main__':
     parser.add_argument(f'--fit_DMdet', action=f'store_true', default=False, 
                         help=f'Whether to fit for the deterministic DM process')
 
+    parser.add_argument(f'--DMsineTref', type=float, default=None, 
+                        help=f'Reference epoch to be used for fitting the deterministic DM sinusoid')
+
     args = parser.parse_args()
 
     # Adding functionality for frozen powerlaw parameters by modifying the DispParam class attributes
@@ -183,7 +186,8 @@ if __name__ == '__main__':
     dmsineampparams = [param for param in params if 'DMSINAMP' in param.name]
     dmsineperparams = [param for param in params if 'DMSINPER' in param.name]
     dmsinephparams = [param for param in params if 'DMSINPHI' in param.name]
-
+    DMsineTref = args.DMsineTref
+    
     if len(dmsineampparams):
         if len(dmsineperparams):
             if len(dmsinephparams):
@@ -191,6 +195,11 @@ if __name__ == '__main__':
                     print(f'\nThe number of DM sinusoid amplitude, period and phase parameters should be same')
                     print(f'\nThe process will terminate')
                     sys.exit()
+                if args.DMsineTref:
+                    DMsineTref = args.DMsineTref*u.d.to(u.s)
+                else:
+                    print(f'\nSince no reference epoch for DM sinusoid is provided, using DMEPOCH as the reference')
+                    DMsineTref = Tref_dm
             else:
                 print(f'\nNo DM sinusoid phase parameters provided')
                 print(f'\nThe process will terminate')
@@ -262,7 +271,8 @@ if __name__ == '__main__':
                  threshold=args.threshold, add_dms=args.add_dms, n_realisations=args.n_realisations, 
                  vectorise=args.vectorise, use_pool=args.pool, psd=args.psd, dmdetparams=dmdetparams, 
                  dmorders=dmorders, fit_DMdet=args.fit_DMdet, fit_DM0=fit_DM0, fit_DM1=fit_DM1, fit_DM2=fit_DM2, 
-                 dmsineampparams=dmsineampparams, dmsineperparams=dmsineperparams, dmsinephparams=dmsinephparams)
+                 dmsineampparams=dmsineampparams, dmsineperparams=dmsineperparams, dmsinephparams=dmsinephparams, 
+                 DMsineTref=DMsineTref)
     
     process_finish = time.time()
     print(f'\nThe process took {(process_finish-process_start)/60:.2f} minutes to finish')

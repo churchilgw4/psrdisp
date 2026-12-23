@@ -656,12 +656,12 @@ def get_dmdetsignal(t, Tref_dm, theta, dmdetparams, orders, vectorise=False):
 
     return signal
 
-def get_dm_sinusoid(t, Tref_dm, theta, dmsineampparams, dmsineperparams, dmsinephparams, vectorise=False):
+def get_dm_sinusoid(t, theta, dmsineampparams, dmsineperparams, dmsinephparams, DMsineTref, vectorise=False):
     '''
         Function to get a deterministic sinusoidal signal for the DM process
-        InParams: time in s, DM reference epoch in s, parameter sample vector, array of DM sinusoid 
-                  amplitude parameters, array of DM sinusoid period parameters, array of DM sinusoid 
-                  phase parameters and flag to vectorise the likelihood computations
+        InParams: time in s, parameter sample vector, array of DM sinusoid amplitude parameters, 
+                  array of DM sinusoid period parameters, array of DM sinusoid phase parameters, 
+                  DM sinusoid reference epoch and flag to vectorise the likelihood computations
         Output: the DM contribution from a deterministic SW process with a sinusoidal form
     '''
     if not vectorise:
@@ -669,13 +669,13 @@ def get_dm_sinusoid(t, Tref_dm, theta, dmsineampparams, dmsineperparams, dmsinep
         if len(dmsineampparams) and len(dmsineperparams) and len(dmsinephparams):
             for ampparam, perparam, phparam in zip(dmsineampparams, dmsineperparams, dmsinephparams):
                 amplitude, period, phi = theta[ampparam.idx], theta[perparam.idx], theta[phparam.idx]
-                signal += amplitude*np.sin(2*np.pi*((t-Tref_dm)*u.s.to(u.year)/period + phi))
+                signal += amplitude*np.sin(2*np.pi*((t-DMsineTref)*u.s.to(u.d)/period + phi))
     else:
         signal = np.zeros((theta.shape[0], t.size))
         if len(dmsineampparams) and len(dmsineperparams) and len(dmsinephparams):
             for ampparam, perparam, phparam in zip(dmsineampparams, dmsineperparams, dmsinephparams):
                 amplitude, period, phi = theta[:, ampparam.idx], theta[:, perparam.idx], theta[:, phparam.idx]
-                signal += amplitude*np.sin(2*np.pi*((t-Tref_dm)*u.s.to(u.year)/period + phi))
+                signal += amplitude*np.sin(2*np.pi*((t-DMsineTref)*u.s.to(u.d)/period + phi))
 
     return signal
 
@@ -740,7 +740,7 @@ def get_lnprior(theta, params, vectorise=False):
 def get_lnpost(theta, params, dms, dmerrs, t, Tspan, Tref_dm, Tref_sw, toas, flags, timing_model, DMNharm, 
                SWNharm, fref, dispefacparams, dispequadparams, dmnparams, swnparams, swdetparams, orders, 
                dmjumpparams, U, geometric_factor, psd, vectorise, dmdetparams, dmorders, fit_DMdet, 
-               fit_DM0, fit_DM1, fit_DM2, dmsineampparams, dmsineperparams, dmsinephparams):
+               fit_DM0, fit_DM1, fit_DM2, dmsineampparams, dmsineperparams, dmsinephparams, DMsineTref):
     '''
         Function to get the log-posterior for different paramters
         InParams: parameter sample vector, list of DispParam parameters, DMs in pc/cm^3, DM errors in pc/cm^3, 
@@ -753,7 +753,8 @@ def get_lnpost(theta, params, dms, dmerrs, t, Tspan, Tref_dm, Tref_sw, toas, fla
                   flag to vectorise the likelihood computations, array of deterministic DM parameters, 
                   array of their orders, flag to fit for the deterministic DM model, flag to fit for DM0, 
                   flag to fit for DM1, flag to fit for DM2, array of DM sinusoid amplitude parameters, 
-                  array of DM sinusoid period parameters and array of DM sinusoid phase parameters
+                  array of DM sinusoid period parameters, array of DM sinusoid phase parameters and 
+                  DM sinusoid reference epoch
         Output: the log-posterior value as per the parameter samples
     '''
     lnprior = get_lnprior(theta, params, vectorise)
@@ -768,13 +769,13 @@ def get_lnpost(theta, params, dms, dmerrs, t, Tspan, Tref_dm, Tref_sw, toas, fla
                                               dmdetparams=dmdetparams, dmorders=dmorders, fit_DMdet=fit_DMdet, 
                                               fit_DM0=fit_DM0, fit_DM1=fit_DM1, fit_DM2=fit_DM2, 
                                               dmsineampparams=dmsineampparams, dmsineperparams=dmsineperparams, 
-                                              dmsinephparams=dmsinephparams)
+                                              dmsinephparams=dmsinephparams, DMsineTref=DMsineTref)
 
 def get_lnlike_optimised(theta, dms, dmerrs, t, Tspan, Tref_dm, Tref_sw, toas, flags, timing_model, 
                          DMNharm, SWNharm, fref, dispefacparams, dispequadparams, dmnparams, swnparams, 
                          swdetparams, sworders, dmjumpparams, U, geometric_factor, psd, vectorise, 
                          dmdetparams, dmorders, fit_DMdet, fit_DM0, fit_DM1, fit_DM2, dmsineampparams, 
-                         dmsineperparams, dmsinephparams):
+                         dmsineperparams, dmsinephparams, DMsineTref):
     '''
         Function to get the log-likelihood in an optimised form for all the sampled parameters
         InParams: parameter sample vector, list of DispParam parameters, DMs in pc/cm^3, DM errors in pc/cm^3, 
@@ -787,7 +788,8 @@ def get_lnlike_optimised(theta, dms, dmerrs, t, Tspan, Tref_dm, Tref_sw, toas, f
                   flag to vectorise the likelihood computations, array of deterministic DM parameters, 
                   array of their orders, flag to fit for the deterministic DM model, flag to fit for DM0, 
                   flag to fit for DM1, flag to fit for DM2, array of DM sinusoid amplitude parameters, 
-                  array of DM sinusoid period parameters and array of DM sinusoid phase parameters
+                  array of DM sinusoid period parameters, array of DM sinusoid phase parameters and
+                  DM sinusoid reference epoch
         Output: the log-likelihood value as per the parameters
     '''
     # Useful in case the sampler gets stuck
@@ -801,7 +803,7 @@ def get_lnlike_optimised(theta, dms, dmerrs, t, Tspan, Tref_dm, Tref_sw, toas, f
     swdet = get_swdetsignal(t, Tref_sw, theta, swdetparams, sworders, timing_model, geometric_factor, vectorise)
     dmjump = get_dmjump_signal(theta, t, dmjumpparams, vectorise)
     dmdet = get_dmdetsignal(t, Tref_dm, theta, dmdetparams, dmorders, vectorise)
-    dmsine = get_dm_sinusoid(t, Tref_dm, theta, dmsineampparams, dmsineperparams, dmsinephparams, vectorise)
+    dmsine = get_dm_sinusoid(t, theta, dmsineampparams, dmsineperparams, dmsinephparams, DMsineTref, vectorise)
     
     y = dms - swdet - dmjump - dmdet - dmsine
     
@@ -856,8 +858,8 @@ def get_lnlike_optimised(theta, dms, dmerrs, t, Tspan, Tref_dm, Tref_sw, toas, f
 def get_realisation(theta, dms, dmerrs, t, Tspan, Tref_dm, Tref_sw, toas, flags, timing_model, DMNharm, 
                     SWNharm, fref, dispefacparams, dispequadparams, dmnparams, swnparams, swdetparams, 
                     sworders, U, geometric_factor, psd, dmdetparams, dmorders, fit_DMdet, fit_DM0, fit_DM1, fit_DM2, 
-                    dmsineampparams, dmsineperparams, dmsinephparams, vectorise=False, jacobi_factor=1.01, 
-                    r_threshold=1e-6):
+                    dmsineampparams, dmsineperparams, dmsinephparams, DMsineTref, vectorise=False, 
+                    jacobi_factor=1.01, r_threshold=1e-6):
     '''
         Function to get a random time-domain realisation of stochastic noise processes
         InParams: parameter sample vector, list of DispParam parameters, DMs in pc/cm^3, DM errors in pc/cm^3, 
@@ -866,19 +868,19 @@ def get_realisation(theta, dms, dmerrs, t, Tspan, Tref_dm, Tref_sw, toas, flags,
                   the chromatic reference frequency in MHz, array of DISPEFAC parameters, 
                   array of DISPEQUAD parameters, array of DM noise parameters, array of SW noise parameters, 
                   array of deterministic SW parameters, array of their orders, noise basis matrix, 
-                  SW geometric factor (PINT), the PSD of Fourier-domain noise processes, array of deterministic DM parameters, 
-                  array of their orders, flag to fit for the deterministic DM model, flag to fit for DM0, 
+                  SW geometric factor (PINT), the PSD of Fourier-domain noise processes, array of deterministic DM 
+                  parameters, array of their orders, flag to fit for the deterministic DM model, flag to fit for DM0, 
                   flag to fit for DM1, flag to fit for DM2, array of DM sinusoid amplitude parameters, 
                   array of DM sinusoid period parameters and array of DM sinusoid phase parameters, 
-                  flag to vectorise the likelihood computations, time span scaling factor for Jacobi preconditioning 
-                  and threshold for eigenvalue regularisation
+                  DM sinusoid reference epoch, flag to vectorise the likelihood computations, time span scaling 
+                  factor for Jacobi preconditioning and threshold for eigenvalue regularisation
         Output: an array of a random time-domain realisation of the stochastic processes
     '''
     N = get_Nmat(theta, dmerrs, dispefacparams, dispequadparams, vectorise)
     Phi = get_Phimat(theta, Tspan, dmnparams, swnparams, DMNharm, SWNharm, psd, fit_DM0, fit_DM1, fit_DM2, vectorise)
     swdet = get_swdetsignal(t, Tref_sw, theta, swdetparams, sworders, timing_model, geometric_factor, vectorise)
     dmdet = get_dmdetsignal(t, Tref_dm, theta, dmdetparams, dmorders, vectorise)
-    dmsine = get_dm_sinusoid(t, Tref_dm, theta, dmsineampparams, dmsineperparams, dmsinephparams, vectorise)
+    dmsine = get_dm_sinusoid(t, theta, dmsineampparams, dmsineperparams, dmsinephparams, DMsineTref, vectorise)
     y = dms - swdet - dmdet - dmsine
     
     Ninv_U = U / N[:, None]
@@ -894,9 +896,10 @@ def get_realisation(theta, dms, dmerrs, t, Tspan, Tref_dm, Tref_sw, toas, flags,
     except Exception:    
         print(f'\nWARNING: Cholesky Decomposition failed during reconstruction.')
         print(f' - Using Jacobi preconditioning with a scaling factor of {jacobi_factor} for Tspan.')
-        U = get_Umat(t, jacobi_factor*Tspan, Tref_dm, Tref_sw, dmnparams, swnparams, geometric_factor, DMNharm, SWNharm, 
-                     fref, dmdetparams, dmorders)
-        Phi = get_Phimat(theta, jacobi_factor*Tspan, dmnparams, swnparams, DMNharm, SWNharm, psd, fit_DM0, fit_DM1, fit_DM2, vectorise)
+        U = get_Umat(t, jacobi_factor*Tspan, Tref_dm, Tref_sw, dmnparams, swnparams, geometric_factor, 
+                     DMNharm, SWNharm, fref, dmdetparams, dmorders)
+        Phi = get_Phimat(theta, jacobi_factor*Tspan, dmnparams, swnparams, 
+                         DMNharm, SWNharm, psd, fit_DM0, fit_DM1, fit_DM2, vectorise)
         Ninv_U = U / N[:, None]
         UT_Ninv_y = y @ Ninv_U
         Sigmainv = np.diag(Phi) + U.T @ Ninv_U
@@ -931,7 +934,7 @@ def plot_realisations(chains, params, dms, dmerrs, t, Tspan, Tref_dm, Tref_sw, f
                       fref, outdir, psrname, toas, timing_model, dispefacparams, dispequadparams, dmnparams, 
                       swnparams, swdetparams, sworders, threshold, add_dms, n_realisations, U, 
                       geometric_factor, dmdetparams, dmorders, fit_DMdet, fit_DM0, fit_DM1, fit_DM2, 
-                      dmsineampparams, dmsineperparams, dmsinephparams, save=True, no_title=True, 
+                      dmsineampparams, dmsineperparams, dmsinephparams, DMsineTref, save=True, no_title=True, 
                       psd='powerlaw', vectorise=False):
     '''
         Function to plot the time-domain realisations of the full DM process including stochastic noises
@@ -947,9 +950,9 @@ def plot_realisations(chains, params, dms, dmerrs, t, Tspan, Tref_dm, Tref_sw, f
                   to be generated, noise basis matrix, SW geoemtric factor (PINT), array of deterministic DM parameters, 
                   array of their orders, flag to fit for the deterministic DM model, flag to fit for DM0, 
                   flag to fit for DM1, flag to fit for DM2, array of DM sinusoid amplitude parameters, 
-                  array of DM sinusoid period parameters and array of DM sinusoid phase parameters, 
-                  flag to save the plot, flag to add title in the plot, the PSD of the Fourier-domain noise processes 
-                  and flag to vectorise the likelihood computations
+                  array of DM sinusoid period parameters, array of DM sinusoid phase parameters, DM sinusoid reference 
+                  epoch, flag to save the plot, flag to add title in the plot, the PSD of the Fourier-domain noise 
+                  processes and flag to vectorise the likelihood computations
         Output: None
     '''
     param_choices = np.zeros((n_realisations, len(params)))
@@ -1012,11 +1015,11 @@ def plot_realisations(chains, params, dms, dmerrs, t, Tspan, Tref_dm, Tref_sw, f
                                       dispequadparams, dmnparams, swnparams, swdetparams, sworders, U, 
                                       geometric_factor, psd, dmdetparams, dmorders, fit_DMdet, fit_DM0, 
                                       fit_DM1, fit_DM2, dmsineampparams, dmsineperparams, dmsinephparams, 
-                                      vectorise)
+                                      DMsineTref, vectorise)
         SWdet_signal = get_swdetsignal(t, Tref_sw, param_choices[i, :], swdetparams, sworders, timing_model, 
                                        geometric_factor, vectorise) - DM
-        DMsine_signal = get_dm_sinusoid(t, Tref_dm, param_choices[i, :], dmsineampparams, dmsineperparams, 
-                                        dmsinephparams, vectorise)
+        DMsine_signal = get_dm_sinusoid(t, param_choices[i, :], dmsineampparams, dmsineperparams, dmsinephparams, 
+                                        DMsineTref, vectorise)
         if fit_DMdet:
             DMdet_signal = DM + get_dmdetsignal(t, Tref_dm, param_choices[i, :], dmdetparams, dmorders, vectorise)
             if not fit_DM1:
@@ -1117,7 +1120,7 @@ def sample_noise(name, params, Nsamples, DMNharm, SWNharm, outdir, chaindir, psr
                  dispequadparams, dmnparams, swnparams, swdetparams, sworders, dmjumpparams, 
                  plot_generated_realisations, threshold, add_dms, n_realisations, vectorise, use_pool, psd, 
                  dmdetparams, dmorders, fit_DMdet, fit_DM0, fit_DM1, fit_DM2, dmsineampparams, dmsineperparams, 
-                 dmsinephparams):
+                 dmsinephparams, DMsineTref):
     '''
         Function to sample the posteriors of dispersive noise processes
         InParams: Sampler name, list of DispParam parameters, Number of emcee samples per walker, 
@@ -1134,7 +1137,8 @@ def sample_noise(name, params, Nsamples, DMNharm, SWNharm, outdir, chaindir, psr
                   of the Fourier-domain noise processes, array of deterministic DM parameters, 
                   array of their orders, flag to fit for the deterministic DM model, flag to fit for DM0, 
                   flag to fit for DM1, flag to fit for DM2, array of DM sinusoid amplitude parameters, 
-                  array of DM sinusoid period parameters and array of DM sinusoid phase parameters
+                  array of DM sinusoid period parameters, array of DM sinusoid phase parameters and DM sinusoid 
+                  reference epoch
         Output: None
     '''
     Ndim = len(params)
@@ -1147,7 +1151,7 @@ def sample_noise(name, params, Nsamples, DMNharm, SWNharm, outdir, chaindir, psr
     args = (params, dms, dmerrs, t, Tspan, Tref_dm, Tref_sw, toas, flags, timing_model, 
             DMNharm, SWNharm, fref, dispefacparams, dispequadparams, dmnparams, swnparams, swdetparams, 
             sworders, dmjumpparams, U, geometric_factor, psd, vectorise, dmdetparams, dmorders, 
-            fit_DMdet, fit_DM0, fit_DM1, fit_DM2, dmsineampparams, dmsineperparams, dmsinephparams)
+            fit_DMdet, fit_DM0, fit_DM1, fit_DM2, dmsineampparams, dmsineperparams, dmsinephparams, DMsineTref)
     
     if os.path.isfile(chainfile):
         print(f'\nUsing the existing chains from {chainfile}')
@@ -1299,4 +1303,6 @@ def sample_noise(name, params, Nsamples, DMNharm, SWNharm, outdir, chaindir, psr
                           swnparams=swnparams, swdetparams=swdetparams, sworders=sworders, threshold=threshold, 
                           add_dms=add_dms, n_realisations=n_realisations, U=U, geometric_factor=geometric_factor, 
                           dmdetparams=dmdetparams, dmorders=dmorders, fit_DMdet=fit_DMdet, fit_DM0=fit_DM0, 
-                          fit_DM1=fit_DM1, fit_DM2=fit_DM2, save=True, no_title=True, psd=psd, vectorise=False)
+                          fit_DM1=fit_DM1, fit_DM2=fit_DM2, dmsineampparams=dmsineampparams, 
+                          dmsineperparams=dmsineperparams, dmsinephparams=dmsinephparams, DMsineTref=DMsineTref, 
+                          save=True, no_title=True, psd=psd, vectorise=False)
